@@ -186,10 +186,10 @@
     var saved = cur.saved;
     fpost('/llamada/' + encodeURIComponent(cur.code) + '/terminar').catch(function () {});
     if (saved) {
-      endAudio('✅ Llamada finalizada. Reporte guardado. Actualizando el panel…');
+      endAudio('✅ Llamada finalizada y marcada como resuelta. Actualizando el panel…');
       setTimeout(function () { location.reload(); }, 900);
     } else {
-      endAudio('Llamada finalizada. Termine de llenar el reporte y pulse «Registrar reporte».');
+      endAudio('Llamada finalizada. Termine de llenar el reporte y pulse «Reportar logística».');
     }
   });
 
@@ -203,8 +203,9 @@
   function resetForm() {
     $('cfForm').reset(); touched = false; clearError();
     Array.prototype.forEach.call($('cfForm').elements, function (el) { el.disabled = false; });
-    $('cfSave').textContent = 'Registrar reporte';
+    $('cfSave').textContent = '📋 Reportar logística';
     $('cfDiscard').disabled = false;
+    var lg0 = $('cfLogistica'); if (lg0) { lg0.hidden = true; lg0.innerHTML = ''; }
     $('cfGps').textContent = '📍 Esperando el GPS del celular que llama…'; $('cfGps').className = 'cf-gps';
     $('cfFar').hidden = true; if (cur) cur.gps = null;
   }
@@ -235,25 +236,41 @@
   }
   sel.addEventListener('change', checkFar);
 
+  // Actualiza resumen, tarjetas, mapa y refugios del panel SIN recargar la página (no toca el formulario ni la llamada).
+  function refreshPanel() {
+    fetch('/panel', { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        ['sumGrid', 'alertList', 'escenario', 'refugios'].forEach(function (id) {
+          var a = document.getElementById(id), b = doc.getElementById(id);
+          if (a && b) a.replaceWith(document.importNode(b, true));
+        });
+      }).catch(function () {});
+  }
+
   function closeForm() { sec.hidden = true; cur = null; lastSig = ''; render(lastData); }
 
   $('cfForm').addEventListener('submit', function (e) {
     e.preventDefault(); if (!cur || cur.saved) return;
     clearError();
-    var save = $('cfSave'); save.disabled = true; save.textContent = 'Guardando…';
+    var save = $('cfSave'); save.disabled = true; save.textContent = 'Organizando logística…';
     var code = cur.code;
     fpost('/llamada/' + encodeURIComponent(code) + '/registrar', new FormData($('cfForm')))
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
-        if (!res.ok || !res.d.ok) { showError(res.d.error || 'No se pudo guardar.'); save.disabled = false; save.textContent = 'Registrar reporte'; return; }
-        // Reporte guardado; la llamada sigue activa hasta que el operador pulse «Finalizar llamada».
+        if (!res.ok || !res.d.ok) { showError(res.d.error || 'No se pudo guardar.'); save.disabled = false; save.textContent = '📋 Reportar logística'; return; }
+        // Reporte guardado y logística organizada; la llamada sigue activa hasta «Finalizar llamada».
         cur.saved = true;
-        showError('✅ Reporte guardado (#' + res.d.id + '). La llamada sigue activa: pulse «Finalizar llamada» cuando termine.', true);
-        save.textContent = '✔ Reporte guardado';
+        showError('✅ Logística desplegada (llamada #' + res.d.id + '). La llamada sigue activa: pulse «Finalizar llamada» cuando termine.', true);
+        save.textContent = '✔ Logística reportada';
         Array.prototype.forEach.call($('cfForm').elements, function (el) { if (el.id !== 'cfHang') el.disabled = true; });
         $('cfDiscard').disabled = true;
-        $('cfHang').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      }).catch(function () { showError('Sin conexión con el servidor. Intente de nuevo.'); save.disabled = false; save.textContent = 'Registrar reporte'; });
+        var lg = $('cfLogistica'); lg.innerHTML = res.d.html || ''; lg.hidden = !res.d.html;
+        lg.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        refreshPanel();
+      }).catch(function () { showError('Sin conexión con el servidor. Intente de nuevo.'); save.disabled = false; save.textContent = '📋 Reportar logística'; });
   });
 
   $('cfDiscard').addEventListener('click', function () {

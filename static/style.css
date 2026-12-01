@@ -638,3 +638,8 @@ a.btn-link:hover{background:var(--blue);color:#fff}
 .cf-finish-btn:hover:not(:disabled){background:#a81f1f}
 .cf-finish-btn:disabled{opacity:.5;cursor:not-allowed}
 .cf-finish small{color:#5b6670}
+
+/* Logística desplegada dentro del formulario, al pulsar «Reportar logística» */
+.cf-logi{border:2px solid #00A862;border-radius:12px;background:#F2FBF7;padding:0;overflow:hidden}
+.cf-logi-h{background:#00A862;color:#fff;font-weight:700;padding:10px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cf-logi-body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
