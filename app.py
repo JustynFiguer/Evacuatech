@@ -294,6 +294,13 @@ def llamada_terminar(codigo):
     """El operador corta el audio. El formulario sigue disponible para terminar de registrar."""
     check_csrf()
     db.ring_set(codigo, "Colgada", only_from="Contestada")
+    # Si ya se reportó la logística, al finalizar la llamada queda «Llamada resuelta»
+    # (se ve en el panel y en el seguimiento de quien llamó). Las plazas siguen ocupadas hasta «Desocupar plazas».
+    call = db.ring_get(codigo)
+    if call and call.get("alerta_codigo"):
+        al = db.get_alert_by_code(call["alerta_codigo"])
+        if al and al["estado"] != "Llamada resuelta":
+            db.set_alert_state(al["id"], "Llamada resuelta", "Llamada finalizada: emergencia atendida.")
     return ("", 204)
 
 @app.route("/llamada/<codigo>/ubicacion", methods=["POST"])
@@ -393,13 +400,10 @@ def llamada_registrar(codigo):
                                   _clean(form.get("nombre"), 60), phone, call["lat"], call["lng"])
     db.add_incident("Llamada #%d: %s" % (alert_id, kind), kind, node, recursos.severity(kind, people), alerta=alert_id)
     db.ring_finish(codigo, code, keep_open=True)   # la llamada NO se corta: solo con «Finalizar llamada»
-    if AUTO_ANSWER or form.get("asignar"):
-        process_call(alert_id)
-        msg = "Llamada #%d registrada y refugio asignado." % alert_id
-    else:
-        msg = "Llamada #%d registrada. Pulse «Contestar» en su tarjeta para asignar refugio." % alert_id
-    flash(msg, "success")
-    return jsonify({"ok": True, "id": alert_id, "codigo": code})
+    process_call(alert_id)          # la logística se organiza YA, sin esperar a que termine la llamada
+    ctx = panel_context(data)
+    html = render_template("_logistica.html", a=db.get_alert(alert_id), data=data, **ctx)
+    return jsonify({"ok": True, "id": alert_id, "codigo": code, "html": html})
 
 @app.route("/seguimiento/<codigo>")
 def seguimiento(codigo):
