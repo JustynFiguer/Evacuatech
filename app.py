@@ -392,7 +392,7 @@ def llamada_registrar(codigo):
     alert_id, code = db.add_alert(node, people, shelter, kind, _clean(form.get("descripcion"), 300),
                                   _clean(form.get("nombre"), 60), phone, call["lat"], call["lng"])
     db.add_incident("Llamada #%d: %s" % (alert_id, kind), kind, node, recursos.severity(kind, people), alerta=alert_id)
-    db.ring_finish(codigo, code)
+    db.ring_finish(codigo, code, keep_open=True)   # la llamada NO se corta: solo con «Finalizar llamada»
     if AUTO_ANSWER or form.get("asignar"):
         process_call(alert_id)
         msg = "Llamada #%d registrada y refugio asignado." % alert_id

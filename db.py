@@ -576,9 +576,14 @@ def ring_location(code, lat, lng, accuracy=None):
                          "AND estado IN ('Sonando','Contestada')", (lat, lng, accuracy, code)).rowcount
 
 
-def ring_finish(code, alert_code):
-    """El operador registró el reporte: la llamada queda completada y enlazada a su seguimiento."""
+def ring_finish(code, alert_code, keep_open=False):
+    """El operador registró el reporte y la llamada queda enlazada a su seguimiento.
+    Con keep_open=True la llamada sigue activa (la voz no se corta) hasta que el operador pulse «Finalizar llamada»."""
     with connect() as c:
+        if keep_open:
+            return c.execute("UPDATE llamadas_entrantes SET alerta_codigo=? "
+                             "WHERE codigo=? AND alerta_codigo IS NULL AND contestada IS NOT NULL",
+                             (alert_code, code)).rowcount
         return c.execute("UPDATE llamadas_entrantes SET estado='Completada', alerta_codigo=? "
                          "WHERE codigo=? AND alerta_codigo IS NULL AND contestada IS NOT NULL",
                          (alert_code, code)).rowcount
