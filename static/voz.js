@@ -120,7 +120,7 @@
         .then(function (d) {
           if (d.estado === 'Contestada') startTalking();
           else if (d.estado === 'Sonando') { /* sigue sonando */ }
-          else if (d.estado === 'Completada' && d.alerta) {
+          else if (d.alerta && (d.estado === 'Completada' || d.estado === 'Colgada')) {
             cleanup();
             say('✅ El operador registró su emergencia. Abriendo su seguimiento…');
             setTimeout(function () { location.href = '/seguimiento/' + encodeURIComponent(d.alerta); }, 1200);
