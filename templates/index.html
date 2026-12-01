@@ -69,7 +69,6 @@
         <div class="cf-title"><b>📞 Llamada en curso</b><span class="cf-timer" id="cfTimer">00:00</span><span class="cf-audio" id="cfAudio">Conectando audio…</span></div>
         <div class="cf-actions">
           <button type="button" id="cfMute" aria-pressed="false">🎙️ Silenciar</button>
-          <button type="button" id="cfHang" class="cf-danger">✖ Colgar</button>
         </div>
       </div>
       <p class="cf-sub">Pregunte dónde está, qué ocurre y cuántas personas hay. <b>Usted llena el reporte</b>; quien llama solo habla. Solo lo marcado con * es obligatorio.</p>
@@ -100,8 +99,12 @@
           <input id="cf_tel" name="telefono" type="tel" maxlength="20"></div>
         <label class="cf-check cf-wide"><input type="checkbox" name="asignar" value="1" checked> Asignar refugio y descontar plazas al registrar</label>
         <div class="cf-buttons cf-wide">
-          <button type="submit" class="primary" id="cfSave">Registrar reporte y finalizar</button>
+          <button type="submit" class="primary" id="cfSave">Registrar reporte</button>
           <button type="button" id="cfDiscard" class="cf-ghost">Descartar</button>
+        </div>
+        <div class="cf-wide cf-finish">
+          <button type="button" id="cfHang" class="cf-danger cf-finish-btn">📵 Finalizar llamada</button>
+          <small>La llamada sigue activa hasta que usted pulse este botón.</small>
         </div>
       </form>
     </section>
