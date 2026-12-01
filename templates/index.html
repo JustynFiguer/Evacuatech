@@ -49,7 +49,7 @@
   <section class="block alerts" id="llamadas">
     <h2>Llamadas de emergencia</h2>
     <p class="lead">Cada llamada pasa por tres estados: <b>Llamada recibida</b> → <b>En proceso</b> → <b>Llamada resuelta</b>. Las plazas se descuentan al <b>contestar</b> la llamada y solo se devuelven cuando usted pulsa <b>Desocupar plazas</b>.</p>
-    <div class="sumgrid">
+    <div class="sumgrid" id="sumGrid">
       <div class="sum"><small>Llamadas activas</small><b>{{ resumen.activas }}</b></div>
       <div class="sum warn"><small>Personas en peligro</small><b>{{ resumen.personas }}</b></div>
       <div class="sum"><small>Plazas ocupadas / capacidad</small><b>{{ resumen.ocupados }}<em>/{{ resumen.capacidad }}</em></b></div>
@@ -97,19 +97,19 @@
           <input id="cf_nombre" name="nombre" maxlength="60"></div>
         <div class="cf-field"><label for="cf_tel">Teléfono de contacto</label>
           <input id="cf_tel" name="telefono" type="tel" maxlength="20"></div>
-        <label class="cf-check cf-wide"><input type="checkbox" name="asignar" value="1" checked> Asignar refugio y descontar plazas al registrar</label>
         <div class="cf-buttons cf-wide">
-          <button type="submit" class="primary" id="cfSave">Registrar reporte</button>
+          <button type="submit" class="primary" id="cfSave">📋 Reportar logística</button>
           <button type="button" id="cfDiscard" class="cf-ghost">Descartar</button>
         </div>
+        <div class="cf-wide cf-logi" id="cfLogistica" aria-live="polite" hidden></div>
         <div class="cf-wide cf-finish">
           <button type="button" id="cfHang" class="cf-danger cf-finish-btn">📵 Finalizar llamada</button>
           <small>La llamada sigue activa hasta que usted pulse este botón.</small>
         </div>
       </form>
     </section>
-    <p class="sharebox">Enlace para llamar desde el celular: <input readonly value="{{ request.host_url }}alerta" onclick="this.select()" aria-label="Enlace público de llamadas"></p>
 
+    <div id="alertList">
     {% for a in alerts %}
     {% set cls = a.estado|replace(' ','-')|lower %}
     <article class="call st-{{ cls }}">
@@ -159,6 +159,7 @@
       </div>
     </article>
     {% else %}<p class="empty-state">Todavía no hay llamadas. Comparta el enlace de arriba para recibir la primera.</p>{% endfor %}
+    </div>
   </section>
 
   <section class="map-panel" id="escenario">

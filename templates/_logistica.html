@@ -1,0 +1,21 @@
+{# Logística de UNA llamada, se muestra dentro del formulario apenas el operador pulsa «Reportar logística». #}
+<div class="cf-logi-h">📋 Logística desplegada · llamada #{{ a.id }} · {{ a.tipo }} · {{ data.nodes[a.nodo].name }} <span class="badge b-{{ a.estado|replace(' ','-')|lower }}">{{ a.estado }}</span></div>
+<div class="cf-logi-body">
+  <div class="needs"><span><strong>{{ a.personas }}</strong> en peligro</span><span><strong>{{ a.refugio_personas }}</strong> necesitan refugio</span></div>
+  <div class="plan">
+    <div class="plan-h">Refugio y ruta de evacuación</div>
+    {% for pl in plans[a.id] %}
+    <div class="plan-row"><span class="badge {{ 'b-cancelada' if pl.liberado else 'b-activo' if pl.rol == 'Principal' else 'b-reserva' }}">{{ 'DESOCUPADO' if pl.liberado else 'REFUGIO ACTIVADO' if pl.rol == 'Principal' else 'EN RESERVA' }}</span> <b>{{ pl.refugio }}</b> · {% if pl.personas %}<strong>{{ pl.personas }}</strong> plazas · {% endif %}{{ pl.km }} km · {{ pl.minutos }} min<small class="route-line">{{ pl.ruta_names|join(' → ') }}</small></div>
+    {% else %}
+    <div class="plan-row">{% if a.refugio_personas %}<span class="bad">Ningún refugio alcanzable.</span>{% else %}Sin traslado a refugio.{% endif %}</div>
+    {% endfor %}
+    {% if unassigned[a.id] and a.estado == 'En proceso' %}<div class="plan-row bad">⚠ Faltan {{ unassigned[a.id] }} plazas: hace falta otro refugio o más capacidad.</div>{% endif %}
+    <div class="plan-h">Recursos estimados</div>
+    <div class="chips">{% for name, qty, unit in recursos[a.id] %}<span class="chip">{% if qty %}<b>{{ qty }}</b> {{ name }} <small>{{ unit }}</small>{% else %}{{ name }}: {{ unit }}{% endif %}</span>{% endfor %}</div>
+  </div>
+  <div class="plan-h">Seguimiento</div>
+  <ol class="timeline">
+    {% for e in events[a.id] %}<li class="tl-{{ e.estado|replace(' ','-')|lower }}"><b>{{ e.estado }}</b><small>{{ e.fecha[11:16] }}</small><span>{{ e.detalle }}</span></li>{% endfor %}
+  </ol>
+  <small>El mapa, las rutas y los refugios del panel ya se actualizaron. La llamada sigue activa hasta que pulse «Finalizar llamada».</small>
+</div>
