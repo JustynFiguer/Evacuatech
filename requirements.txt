@@ -1,0 +1,3 @@
+Flask>=3.0
+# Solo para https local de prueba (EVACUATECH_SSL=1), necesario para usar el micrófono del celular:
+cryptography>=42

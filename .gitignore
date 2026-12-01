@@ -1,0 +1,6 @@
+# La base de datos contiene usuarios, alertas y simulaciones: NO se sube al repositorio.
+data/*.db
+data/*.db-journal
+__pycache__/
+*.pyc
+.env
