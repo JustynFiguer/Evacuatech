@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <title>Seguimiento de su llamada | EvacuaTech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="al">
+<header class="al-top">
+  <svg class="al-mark" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="10" fill="#fff"/><circle cx="12" cy="34" r="5" fill="#061046"/><path d="M12 34 C12 18 26 30 34 14" fill="none" stroke="#0A1C78" stroke-width="5" stroke-linecap="round"/><path d="M26 11 H38 V23" fill="none" stroke="#E1AD01" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  <div><b>EvacuaTech · Seguimiento de su llamada</b><span>{{ proj.universidad }} · {{ proj.facultad }}</span></div>
+</header>
+<main class="al-main">
+  {% set cls = a.estado|replace(' ','-')|lower %}
+  <section class="al-card">
+    <p class="al-num">Llamada #{{ a.id }}</p>
+    <div class="seg-state s-{{ cls }}">{{ a.estado }}</div>
+    <p class="seg-info"><b>{{ a.personas }}</b> persona(s) en peligro · <b>{{ a.refugio_personas }}</b> necesitan refugio<br>{{ sector }} · {{ a.tipo }}</p>
+
+    <ol class="steps">
+      {% set order = ['Llamada recibida', 'En proceso', 'Llamada resuelta'] %}
+      {% for st in order %}{% set ev = events|selectattr('estado', 'equalto', st)|list %}
+      <li class="{{ 'done' if ev else 'todo' }} {{ 'now' if a.estado == st else '' }}">
+        <span class="dot">{{ '✓' if ev else loop.index }}</span>
+        <div><b>{{ st }}</b>{% if ev %}<small>{{ ev[0].fecha[11:16] }}</small><p>{{ ev[0].detalle }}</p>{% else %}<p>Pendiente</p>{% endif %}</div>
+      </li>{% endfor %}
+    </ol>
+
+    {% if a.estado == 'Llamada recibida' and a.refugio_personas %}<p class="al-warn">Su llamada fue recibida. En cuanto el centro de control la conteste, aquí verá su refugio asignado.</p>{% endif %}
+    {% if refugios and a.estado != 'Llamada resuelta' %}
+    <div class="al-go"><h2>Diríjase a:</h2>
+      {% for r in refugios %}<div class="al-ref"><b>{{ r.refugio }}</b><span>{{ r.km }} km · {{ r.minutos }} min a pie · {{ r.personas }} persona(s)</span><small>{{ r.ruta_names|join(' → ') }}</small></div>{% endfor %}
+      {% if pendientes %}<p class="al-warn">Aún no hay cupo para {{ pendientes }} persona(s). El centro de control busca otro refugio.</p>{% endif %}
+    </div>{% endif %}
+    {% if a.estado == 'Llamada resuelta' %}<p class="al-911">Su llamada fue resuelta. Gracias por avisar.</p>{% else %}<p class="al-911">Mantenga la calma. Si hay peligro inmediato, llame al <b>911</b>.</p>{% endif %}
+    <p class="al-note">Guarde este enlace: esta página se actualiza sola.</p>
+    <a class="al-btn" href="{{ url_for('alerta') }}">Hacer otra llamada</a>
+  </section>
+</main>
+<footer class="al-foot dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></footer>
+<script>
+  var last = null;
+  function poll() {
+    fetch('{{ url_for("seguimiento_api", codigo=a.codigo) }}').then(function (r) { return r.json(); }).then(function (d) {
+      var sig = d.estado + '|' + d.eventos;
+      if (last !== null && sig !== last) location.reload();
+      last = sig;
+    }).catch(function () {});
+  }
+  poll(); setInterval(poll, 5000);
+</script>
+<script src="{{ url_for('static', filename='voz.js') }}" defer></script>
+</body>
+</html>

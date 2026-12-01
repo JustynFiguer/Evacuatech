@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <title>Reservar plaza en refugio | EvacuaTech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="al">
+<header class="al-top">
+  <img class="al-mark logo-up" src="{{ url_for('static', filename='img/logo-up.png') }}" alt="Logo de la Universidad de Panamá">
+  <div><b>EvacuaTech · Reservar plaza en refugio</b><span>{{ proj.universidad }} · {{ proj.facultad }}</span></div>
+</header>
+<main class="al-main">
+  <form class="al-card form" method="post" action="{{ url_for('reservar') }}">
+    <h1>Reservar plaza</h1>
+    <p class="al-sub">Aparte plazas en un refugio antes de que llegue la emergencia. Su reserva queda guardada en el sistema.</p>
+    {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="text" name="web" class="al-trap" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <label for="refugio">Refugio *</label>
+    <select id="refugio" name="refugio" required>
+      <option value="">Elija el refugio…</option>
+      {% for s in shelters %}<option value="{{ s.id }}" {% if form.get('refugio') == s.id %}selected{% endif %} {% if not libres[s.id] %}disabled{% endif %}>{{ s.name }} — {{ libres[s.id] }} plazas libres</option>{% endfor %}
+    </select>
+
+    <label for="personas">¿Cuántas personas? *</label>
+    <div class="al-step">
+      <button type="button" data-d="-1" aria-label="Menos">−</button>
+      <input id="personas" name="personas" type="number" inputmode="numeric" min="1" max="200" value="{{ form.get('personas') or 1 }}" required>
+      <button type="button" data-d="1" aria-label="Más">+</button>
+    </div>
+
+    <label for="nombre">Nombre de quien reserva *</label>
+    <input id="nombre" name="nombre" maxlength="60" autocomplete="name" required value="{{ form.get('nombre', '') }}">
+    <label for="telefono">Teléfono de contacto</label>
+    <input id="telefono" name="telefono" type="tel" maxlength="20" autocomplete="tel" value="{{ form.get('telefono', '') }}">
+
+    <button class="al-btn" type="submit">RESERVAR</button>
+    <p class="al-note">Guarde el código que verá al terminar: lo necesita para consultar o cancelar su reserva.<br>Prototipo académico. <b>En una emergencia real llame al 911.</b></p>
+  </form>
+</main>
+<footer class="al-foot dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></footer>
+<script>
+  var p = document.getElementById('personas');
+  document.querySelectorAll('.al-step button').forEach(function (b) {
+    b.onclick = function () { p.value = Math.min(200, Math.max(1, (+p.value || 1) + (+b.dataset.d))); };
+  });
+</script>
+</body>
+</html>

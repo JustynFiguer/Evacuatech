@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <title>Su reserva | EvacuaTech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="al">
+<header class="al-top">
+  <img class="al-mark logo-up" src="{{ url_for('static', filename='img/logo-up.png') }}" alt="Logo de la Universidad de Panamá">
+  <div><b>EvacuaTech · Su reserva</b><span>{{ proj.universidad }} · {{ proj.facultad }}</span></div>
+</header>
+<main class="al-main">
+  <section class="al-card">
+    <p class="al-num">Reserva #{{ r.id }}</p>
+    <div class="seg-state {{ 's-llamada-resuelta' if r.estado == 'Activa' else '' }}">{{ 'Reserva confirmada' if r.estado == 'Activa' else 'Reserva cancelada' }}</div>
+    <p class="seg-info"><b>{{ r.personas }}</b> plaza(s) a nombre de <b>{{ r.nombre }}</b><br>{{ r.refugio_nombre }}<br><small>Hecha el {{ r.creado[:16] }}{% if r.cancelado %} · cancelada el {{ r.cancelado[:16] }}{% endif %}</small></p>
+    <div class="res-code">Su código: <b>{{ r.codigo }}</b></div>
+    <p class="al-note">Guarde este enlace o el código. La reserva queda guardada aunque se cierre el sistema.</p>
+    {% if r.estado == 'Activa' %}
+    <form method="post" action="{{ url_for('reserva_cancelar', codigo=r.codigo) }}" onsubmit="return confirm('¿Cancelar esta reserva?');">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <button class="al-gps" type="submit" style="width:100%">Cancelar mi reserva</button>
+    </form>
+    {% endif %}
+    <a class="al-btn" href="{{ url_for('reservar') }}">Hacer otra reserva</a>
+    <p class="al-note">Prototipo académico. <b>En una emergencia real llame al 911.</b></p>
+  </section>
+</main>
+<footer class="al-foot dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></footer>
+</body>
+</html>

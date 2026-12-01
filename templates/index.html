@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <title>EvacuaTech | Centro de control</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#inicio" aria-label="EvacuaTech, inicio">
+    <img class="mark logo-up" src="{{ url_for('static', filename='img/logo-up.png') }}" alt="Logo de la Universidad de Panamá">
+    <span class="brand-copy"><b>EvacuaTech</b><small>Centro de control · Región | Ciudad de Panamá</small></span>
+  </a>
+  <nav class="nav" aria-label="Navegación principal">
+    <a class="active" href="#llamadas">Llamadas<span class="nb" id="nbadge" hidden></span></a>
+    <a href="#escenario">Mapa</a>
+    <a href="#refugios">Refugios</a>
+  </nav>
+  <form class="userbox" action="{{ url_for('logout') }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <span>Usuario: <b>{{ user }}</b></span>
+    <button type="submit">Salir</button>
+  </form>
+</header>
+
+<div class="incoming" id="incoming" role="alert" aria-live="assertive" hidden></div>
+<audio id="panelRing" preload="auto" loop hidden><source src="{{ url_for('static', filename='audio/llamada.wav') }}" type="audio/wav"></audio>
+<audio id="opRemote" autoplay playsinline hidden></audio>
+
+<div class="inst-bar">
+  <b>{{ proj.universidad }}</b><i>|</i>{{ proj.facultad }}<i>|</i>{{ proj.curso }}<i>|</i>Prof. {{ proj.profesora }}<i>|</i>{{ proj.periodo }}
+</div>
+
+<main class="main" id="inicio">
+  <section class="hero hero-sm">
+    <canvas id="fx" aria-hidden="true"></canvas>
+    <div class="hero-in one">
+      <span class="kicker">Proyecto final · {{ proj.curso }}</span>
+      <h1>Llamadas de emergencia</h1>
+      <p>Cuando entra una llamada, usted la contesta y habla con la persona por voz. Mientras conversan, usted llena el reporte en pantalla; el sistema asigna el refugio, traza la ruta y calcula los recursos. Las plazas quedan ocupadas, guardadas en la base de datos, hasta que usted las desocupe.</p>
+    </div>
+  </section>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for category, message in messages %}<div class="flash {{ category }}" role="alert">{{ message }}</div>{% endfor %}{% endif %}
+  {% endwith %}
+
+  <section class="block alerts" id="llamadas">
+    <h2>Llamadas de emergencia</h2>
+    <p class="lead">Cada llamada pasa por tres estados: <b>Llamada recibida</b> → <b>En proceso</b> → <b>Llamada resuelta</b>. Las plazas se descuentan al <b>contestar</b> la llamada y solo se devuelven cuando usted pulsa <b>Desocupar plazas</b>.</p>
+    <div class="sumgrid">
+      <div class="sum"><small>Llamadas activas</small><b>{{ resumen.activas }}</b></div>
+      <div class="sum warn"><small>Personas en peligro</small><b>{{ resumen.personas }}</b></div>
+      <div class="sum"><small>Plazas ocupadas / capacidad</small><b>{{ resumen.ocupados }}<em>/{{ resumen.capacidad }}</em></b></div>
+      <div class="sum {{ 'bad' if resumen.cupos <= 0 else 'good' }}"><small>Plazas libres</small><b>{{ resumen.cupos }}</b></div>
+    </div>
+    <div class="panel-toolbar">
+      <form method="post" action="{{ url_for('replanificar_todo') }}" onsubmit="return confirm('¿Reasignar TODAS las llamadas activas por prioridad? Las plazas se redistribuyen empezando por las más urgentes.');">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="primary sm" type="submit">⚡ Replanificar todas por prioridad</button>
+      </form>
+      <span class="toolbar-hint">Reparte los cupos de nuevo: primero heridos / incendio / sismo, luego el resto.</span>
+    </div>
+
+    <!-- Formulario del OPERADOR: se abre al contestar una llamada de voz y lo llena quien atiende -->
+    <section class="callform" id="llamada-activa" aria-label="Reporte de la llamada en curso" hidden>
+      <div class="cf-head">
+        <div class="cf-title"><b>📞 Llamada en curso</b><span class="cf-timer" id="cfTimer">00:00</span><span class="cf-audio" id="cfAudio">Conectando audio…</span></div>
+        <div class="cf-actions">
+          <button type="button" id="cfMute" aria-pressed="false">🎙️ Silenciar</button>
+          <button type="button" id="cfHang" class="cf-danger">✖ Colgar</button>
+        </div>
+      </div>
+      <p class="cf-sub">Pregunte dónde está, qué ocurre y cuántas personas hay. <b>Usted llena el reporte</b>; quien llama solo habla. Solo lo marcado con * es obligatorio.</p>
+      <div class="flash error" id="cfError" role="alert" hidden></div>
+      <div class="cf-gps" id="cfGps">📍 Esperando el GPS del celular que llama…</div>
+      <div class="cf-far" id="cfFar" role="alert" hidden></div>
+      <form id="cfForm" class="cf-form" autocomplete="off">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <div class="cf-field"><label for="cf_sector">Sector donde ocurre la emergencia *</label>
+          <select id="cf_sector" name="sector" required>
+            <option value="">Elija el sector…</option>
+            {% for k, n in data.nodes.items() %}<option value="{{ k }}">{{ n.name }}</option>{% endfor %}
+          </select></div>
+        <div class="cf-field"><label for="cf_tipo">Tipo de emergencia *</label>
+          <select id="cf_tipo" name="tipo" required>
+            <option value="">Elija el tipo…</option>
+            {% for t in types %}<option>{{ t }}</option>{% endfor %}
+          </select></div>
+        <div class="cf-field"><label for="cf_personas">Personas en peligro *</label>
+          <input id="cf_personas" name="personas" type="number" inputmode="numeric" min="1" max="500" value="1" required></div>
+        <div class="cf-field"><label for="cf_refugio">Necesitan refugio *</label>
+          <input id="cf_refugio" name="refugio" type="number" inputmode="numeric" min="0" max="500" value="1" required></div>
+        <div class="cf-field cf-wide"><label for="cf_desc">Descripción de lo que ocurre</label>
+          <textarea id="cf_desc" name="descripcion" rows="2" maxlength="300" placeholder="Ej.: el agua ya llegó al primer piso, hay adultos mayores"></textarea></div>
+        <div class="cf-field"><label for="cf_nombre">Nombre de quien llama</label>
+          <input id="cf_nombre" name="nombre" maxlength="60"></div>
+        <div class="cf-field"><label for="cf_tel">Teléfono de contacto</label>
+          <input id="cf_tel" name="telefono" type="tel" maxlength="20"></div>
+        <label class="cf-check cf-wide"><input type="checkbox" name="asignar" value="1" checked> Asignar refugio y descontar plazas al registrar</label>
+        <div class="cf-buttons cf-wide">
+          <button type="submit" class="primary" id="cfSave">Registrar reporte y finalizar</button>
+          <button type="button" id="cfDiscard" class="cf-ghost">Descartar</button>
+        </div>
+      </form>
+    </section>
+    <p class="sharebox">Enlace para llamar desde el celular: <input readonly value="{{ request.host_url }}alerta" onclick="this.select()" aria-label="Enlace público de llamadas"></p>
+
+    {% for a in alerts %}
+    {% set cls = a.estado|replace(' ','-')|lower %}
+    <article class="call st-{{ cls }}">
+      <div class="call-head">
+        <b>#{{ a.id }} · {{ a.tipo }}</b>
+        <span class="badge b-{{ cls }}">{{ a.estado }}</span>
+        {% if a.tipo in ('Persona atrapada o herida', 'Incendio', 'Sismo') and a.estado != 'Llamada resuelta' %}
+        <span class="badge b-prio">Prioritaria</span>
+        {% endif %}
+        <small>{{ a.creado[5:16] }} · {{ data.nodes[a.nodo].name }}</small>
+      </div>
+      <div class="call-grid">
+        <div class="call-col">
+          <div class="needs"><span><strong>{{ a.personas }}</strong> en peligro</span><span><strong>{{ a.refugio_personas }}</strong> necesitan refugio</span></div>
+          {% if a.descripcion %}<div class="alert-desc">{{ a.descripcion }}</div>{% endif %}
+          <small>{% if a.nombre %}{{ a.nombre }}{% endif %}{% if a.telefono %} · <a href="tel:{{ a.telefono }}">{{ a.telefono }}</a>{% endif %}{% if a.lat is not none %} · <a href="https://www.google.com/maps?q={{ a.lat }},{{ a.lng }}" target="_blank" rel="noopener">GPS en Google Maps</a>{% endif %}</small>
+          {% if lejos[a.id] %}<div class="far-chip">⚠ El llamante está a {{ lejos[a.id] }} km del lugar que reporta (según su GPS).</div>{% endif %}
+          <div class="plan">
+            <div class="plan-h">Logística automática</div>
+            {% for pl in plans[a.id] %}<div class="plan-row"><span class="badge {{ 'b-cancelada' if pl.liberado else 'b-activo' if pl.rol == 'Principal' else 'b-reserva' }}">{{ 'DESOCUPADO' if pl.liberado else 'REFUGIO ACTIVADO' if pl.rol == 'Principal' else 'EN RESERVA' }}</span> <b>{{ pl.refugio }}</b> · {% if pl.personas %}<strong>{{ pl.personas }}</strong> plazas · {% endif %}{{ pl.km }} km · {{ pl.minutos }} min<small class="route-line">{{ pl.ruta_names|join(' → ') }}</small></div>
+            {% else %}<div class="plan-row">{% if a.estado == 'Llamada recibida' %}<span class="bad">Pendiente: aún no se asignan plazas. Pulse «Asignar refugio y plazas» para que el sistema asigne el refugio.</span>{% elif a.refugio_personas %}<span class="bad">Ningún refugio alcanzable.</span>{% else %}Sin traslado a refugio.{% endif %}</div>{% endfor %}
+            {% if unassigned[a.id] and a.estado == 'En proceso' %}<div class="plan-row bad">⚠ Faltan {{ unassigned[a.id] }} plazas: hace falta otro refugio o más capacidad.</div>{% endif %}
+            <div class="chips">{% for name, qty, unit in recursos[a.id] %}<span class="chip">{% if qty %}<b>{{ qty }}</b> {{ name }} <small>{{ unit }}</small>{% else %}{{ name }}: {{ unit }}{% endif %}</span>{% endfor %}</div>
+          </div>
+        </div>
+        <div class="call-col">
+          <div class="plan-h">Seguimiento</div>
+          <ol class="timeline">
+            {% for e in events[a.id] %}<li class="tl-{{ e.estado|replace(' ','-')|lower }}"><b>{{ e.estado }}</b><small>{{ e.fecha[11:16] }}</small><span>{{ e.detalle }}</span></li>{% endfor %}
+          </ol>
+          <div class="call-act">
+            {% if a.estado == 'Llamada recibida' %}
+            <form method="post" action="{{ url_for('alert_answer', alert_id=a.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="primary sm" type="submit">Asignar refugio y plazas</button></form>
+            {% endif %}
+            {% if held[a.id] %}
+            <form method="post" action="{{ url_for('alert_release', alert_id=a.id) }}" onsubmit="return confirm('¿Pasó el peligro? Se desocuparán {{ held[a.id] }} plaza(s) de la llamada #{{ a.id }}.');"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="primary sm release" type="submit">Pasó el peligro · desocupar {{ held[a.id] }} plaza(s)</button></form>
+            {% endif %}
+            {% if a.estado != 'Llamada resuelta' %}
+            <form method="post" action="{{ url_for('alert_resolve', alert_id=a.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary sm" type="submit">Marcar llamada resuelta</button></form>
+            {% endif %}
+            {% if a.estado == 'En proceso' %}
+            <form method="post" action="{{ url_for('alert_replan', alert_id=a.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary sm" type="submit">Recalcular logística</button></form>
+            {% endif %}
+            <a class="secondary sm btn-link" href="{{ url_for('alert_informe', alert_id=a.id) }}" target="_blank" rel="noopener">📄 Informe / PDF</a>
+          </div>
+        </div>
+      </div>
+    </article>
+    {% else %}<p class="empty-state">Todavía no hay llamadas. Comparta el enlace de arriba para recibir la primera.</p>{% endfor %}
+  </section>
+
+  <section class="map-panel" id="escenario">
+    <div class="map-head">
+      <div><h2>Mapa de evacuación</h2><p>Dónde están las llamadas, qué refugios están activos y por dónde van las rutas.</p></div>
+      <ul class="legend">
+        <li><i class="k-shelter"></i>Refugio</li>
+        <li><i class="k-node"></i>Punto</li>
+        <li><i class="k-flood"></i>Calle inundable</li>
+        <li><i class="k-route"></i>Ruta de evacuación</li>
+        <li><i class="k-alert"></i>Llamada</li>
+        <li><i class="k-disaster"></i>Catástrofe en curso</li>
+        <li><i class="k-risk"></i>Zona de riesgo</li>
+      </ul>
+    </div>
+    <div class="disaster-strip {{ 'on' if disasters else 'off' }}" role="status">
+      {% if disasters %}<b>🚨 Catástrofes en curso:</b>
+      {% for d in disasters %}<span class="dchip">{{ d.tipos|join(' / ') }} en <b>{{ data.nodes[d.nodo].name }}</b> · {{ d.personas }} persona(s)</span>{% endfor %}
+      {% else %}<b>Sin catástrofes en curso.</b> Cuando entre una llamada, el lugar se marcará en el mapa en rojo.{% endif %}
+    </div>
+    <div class="map-area">
+      <svg viewBox="0 0 800 500" role="img" aria-label="Mapa esquemático de la Ciudad de Panamá con calles, refugios, llamadas y rutas de evacuación">
+        <defs><pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M 40 0 L 0 0 0 40" fill="none" stroke="#D5DCF3" stroke-width="1"/></pattern></defs>
+        <rect width="800" height="500" fill="#EEF1FB"/>
+        <rect width="800" height="500" fill="url(#grid)"/>
+        <path d="M0 465 C200 459 300 448 420 430 C560 410 680 384 800 349 L800 500 L0 500Z" fill="#0F2A9E"/>
+        <text x="400" y="488" text-anchor="middle" font-size="15" letter-spacing="4" fill="#fff" font-weight="700">BAHÍA DE PANAMÁ</text>
+        {% for edge in data.edges %}{% set a = data.nodes[edge.from] %}{% set b = data.nodes[edge.to] %}
+          <line x1="{{ a.x*8 }}" y1="{{ a.y*4.9 }}" x2="{{ b.x*8 }}" y2="{{ b.y*4.9 }}" stroke="{% if edge.flood_prone %}#B58A00{% else %}#6B7FC9{% endif %}" stroke-width="9" stroke-linecap="round"/>
+          <line x1="{{ a.x*8 }}" y1="{{ a.y*4.9 }}" x2="{{ b.x*8 }}" y2="{{ b.y*4.9 }}" stroke="{% if edge.flood_prone %}#FFD54D{% else %}#FFFFFF{% endif %}" stroke-width="6" stroke-linecap="round"/>
+        {% endfor %}
+        {% for r in alert_routes %}{% set pts %}{% for nid in r %}{{ data.nodes[nid].x*8 }},{{ data.nodes[nid].y*4.9 }} {% endfor %}{% endset %}
+          <polyline points="{{ pts }}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+          <polyline class="route" points="{{ pts }}" fill="none" stroke="#E1AD01" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        {% endfor %}
+        {% for incident in data.incidents if not incident.alerta %}{% set n = data.nodes[incident.node] %}
+          <circle cx="{{ n.x*8 }}" cy="{{ n.y*4.9 }}" r="22" fill="#F08A00" fill-opacity=".12" stroke="#F08A00" stroke-width="2.5" stroke-dasharray="5 4"/>
+        {% endfor %}
+        {% for d in disasters %}{% set n = data.nodes[d.nodo] %}
+          <circle class="pulse" cx="{{ n.x*8 }}" cy="{{ n.y*4.9 }}" r="40" fill="#E5202A" fill-opacity=".28" stroke="#E5202A" stroke-width="3.5"/>
+          <circle cx="{{ n.x*8 }}" cy="{{ n.y*4.9 }}" r="26" fill="#E5202A" fill-opacity=".22"/>
+        {% endfor %}
+        {% for id,node in data.nodes.items() %}
+          {% if node.type == 'shelter' %}
+            <circle cx="{{ node.x*8 }}" cy="{{ node.y*4.9 }}" r="16" fill="#00A862" stroke="#fff" stroke-width="4"/>
+            <path d="M{{ node.x*8-7 }} {{ node.y*4.9 }} H{{ node.x*8+7 }} M{{ node.x*8 }} {{ node.y*4.9-7 }} V{{ node.y*4.9+7 }}" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+          {% else %}
+            <circle cx="{{ node.x*8 }}" cy="{{ node.y*4.9 }}" r="9" fill="#0A1C78" stroke="#fff" stroke-width="3"/>
+          {% endif %}
+          {% if node.type == 'shelter' and shelter_by_node[id] is defined and shelter_by_node[id].ocupados > 0 %}
+            <circle class="pulse" cx="{{ node.x*8 }}" cy="{{ node.y*4.9 }}" r="23" fill="none" stroke="#E1AD01" stroke-width="4"/>
+          {% endif %}
+          <text x="{{ node.x*8 }}" y="{{ node.y*4.9+28 }}" text-anchor="middle" font-size="13" font-weight="700" fill="#0A1A44" stroke="#fff" stroke-width="4" paint-order="stroke" stroke-linejoin="round">{{ node.name }}</text>
+        {% endfor %}
+        {% for nid, ppl in alert_by_node.items() %}{% set n = data.nodes[nid] %}
+          <circle class="pulse" cx="{{ n.x*8 }}" cy="{{ n.y*4.9-30 }}" r="26" fill="#E1AD01" fill-opacity=".3"/>
+          <path d="M{{ n.x*8 }} {{ n.y*4.9-6 }} l-13 -26 a26 26 0 1 1 26 0 z" fill="#E5202A" stroke="#fff" stroke-width="3"/>
+          <text x="{{ n.x*8 }}" y="{{ n.y*4.9-27 }}" text-anchor="middle" font-size="{{ 17 if ppl < 100 else 14 }}" font-weight="800" fill="#fff">{{ ppl }}</text>
+        {% endfor %}
+        {% for d in disasters %}{% set n = data.nodes[d.nodo] %}{% set nx = n.x*8 %}{% set ny = n.y*4.9 %}{% set left = nx > 560 %}{% set bx = (nx-48-148) if left else (nx+48) %}{% set by = [[ny-20, 4]|max, 460]|min %}
+          <g>
+            <rect x="{{ bx }}" y="{{ by }}" width="148" height="34" rx="7" fill="#E5202A" stroke="#fff" stroke-width="2.5"/>
+            <text x="{{ bx+74 }}" y="{{ by+14 }}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff" letter-spacing=".4">CATÁSTROFE EN CURSO</text>
+            <text x="{{ bx+74 }}" y="{{ by+28 }}" text-anchor="middle" font-size="11" font-weight="700" fill="#FFE9A6">{{ d.tipos|join(' / ') }} · {{ d.personas }} pers.</text>
+          </g>
+        {% endfor %}
+        {% for sid, sh in shelter_by_node.items() if sh.ocupados > 0 %}{% set node = data.nodes[sid] %}{% set sx = node.x*8 %}{% set sy = node.y*4.9 %}{% set cxs = [[sx, 76]|max, 724]|min %}{% set ty = (sy-64) if sy > 95 else (sy+36) %}{% set full = sh.estado == 'Lleno' %}
+          <rect x="{{ cxs-76 }}" y="{{ ty }}" width="152" height="36" rx="6" fill="{{ '#E5202A' if full else '#E1AD01' }}" stroke="#fff" stroke-width="2.5"/>
+          <text x="{{ cxs }}" y="{{ ty+15 }}" text-anchor="middle" font-size="12" font-weight="800" fill="{{ '#fff' if full else '#0A1A44' }}">{{ sh.ocupados }} ocupadas / {{ sh.capacidad }}</text>
+          <text x="{{ cxs }}" y="{{ ty+29 }}" text-anchor="middle" font-size="12" font-weight="700" fill="{{ '#fff' if full else '#0A1A44' }}">{{ sh.capacidad - sh.ocupados }} en espera</text>
+        {% endfor %}
+      </svg>
+    </div>
+    <div class="route-panel">
+      <h3>Rutas activas de evacuación</h3>
+      {% set has_routes = namespace(v=false) %}
+      {% for a in alerts if a.estado == 'En proceso' %}
+        {% for pl in plans[a.id] if pl.personas and not pl.liberado %}
+          {% set has_routes.v = true %}
+          <div class="route-card">
+            <div class="route-card-h">
+              <b>#{{ a.id }} · {{ a.tipo }}</b>
+              <span>{{ data.nodes[a.nodo].name }} → {{ pl.refugio }}</span>
+            </div>
+            <div class="route-card-b">
+              <span><strong>{{ pl.personas }}</strong> personas</span>
+              <span>{{ pl.km }} km · {{ pl.minutos }} min</span>
+              <span class="route-path">{{ pl.ruta_names|join(' → ') }}</span>
+            </div>
+          </div>
+        {% endfor %}
+      {% endfor %}
+      {% if not has_routes.v %}
+      <p class="empty-state">No hay rutas activas. Al asignar refugio a una llamada, la ruta aparecerá aquí y en el mapa (línea dorada).</p>
+      {% endif %}
+    </div>
+    <p class="map-foot">Mapa esquemático con distancias aproximadas. No es cartografía oficial. Las rutas doradas se recalculan al usar «Recalcular logística» o «Replanificar todas por prioridad».</p>
+  </section>
+
+  <section class="block" id="refugios">
+    <h2>Refugios</h2>
+    <p class="lead">Las plazas se ocupan al contestar cada llamada y siguen ocupadas hasta que usted las desocupe con el botón. La barra muestra cuántas están ocupadas.</p>
+    <div class="shelters">
+    {% for s in data.shelters %}{% set st = shelter_state[s.id] %}
+      <div class="row"><div class="row-main"><b>{{ s.name }} <span class="badge sh-{{ st.estado|lower|replace(' ','-') }}">{{ st.estado|upper }}</span></b><span>{{ s.kind }} en {{ data.nodes[s.node].name }}</span><small>{{ s.note }}</small>{% if st.reservadas %}<small>Incluye <b>{{ st.reservadas }}</b> plaza(s) reservada(s)</small>{% endif %}<div class="occ"><i style="width:{{ [100, (st.ocupados / s.capacity * 100)|round]|min }}%"></i></div></div><div class="cap"><strong>{{ st.ocupados }}<em>/{{ s.capacity }}</em></strong><small>plazas</small></div>{% if st.evacuados %}<form method="post" action="{{ url_for('shelter_release', rid=s.id) }}" onsubmit="return confirm('¿Pasó el peligro? Se desocuparán {{ st.evacuados }} plaza(s) de evacuados en {{ s.name }}.');"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary sm" type="submit">Pasó el peligro · desocupar {{ st.evacuados }}</button></form>{% endif %}</div>
+    {% endfor %}
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="uni">{{ proj.universidad }}</div>
+  <div class="fac">{{ proj.facultad }}</div>
+  <div class="cur">{{ proj.proyecto }} · {{ proj.curso }} · Prof. {{ proj.profesora }} · {{ proj.periodo }}</div>
+  <p class="dev dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></p>
+  <p class="legal">Prototipo académico con datos aproximados de fuentes públicas. No sustituye a SINAPROC ni a los protocolos oficiales. En una emergencia llame al 911.</p>
+</footer>
+<div class="toast" id="toast" hidden role="alert"><b>🔔 Nueva llamada de emergencia</b><a href="{{ url_for('panel') }}#llamadas" onclick="location.reload();return false;">Ver ahora</a></div>
+<script src="{{ url_for('static', filename='fx.js') }}"></script>
+<script>EvacuaFX.start(document.getElementById('fx'), { intensity: .8 });</script>
+<script>window.EVT = { ice: {{ ice_servers|tojson }}, gps: {{ sector_gps|tojson }}, far: {{ far_km }} };</script>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+<script src="{{ url_for('static', filename='operador_voz.js') }}"></script>
+</body>
+</html>

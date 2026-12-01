@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <title>Iniciar sesión | EvacuaTech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="lg">
+<div class="lg-wrap">
+  <aside class="lg-side">
+    <div class="lg-inst">
+      <img class="lg-mark logo-up" src="{{ url_for('static', filename='img/logo-up.png') }}" alt="Logo de la Universidad de Panamá">
+      <div><b>{{ proj.universidad }}</b><span>{{ proj.facultad }}</span></div>
+    </div>
+    <div class="lg-hero">
+      <h1><span>Evacua</span><em>Tech</em></h1>
+      <p>Evacuación de sectores ante desastres</p>
+      <ul>
+        <li><small>Proyecto final</small><b>{{ proj.curso }}</b></li>
+        <li><small>Profesora</small><b>{{ proj.profesora }}</b></li>
+        <li><small>Periodo</small><b>{{ proj.periodo }}</b></li>
+      </ul>
+    </div>
+    <p class="lg-credits dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></p>
+  </aside>
+
+  <main class="lg-main">
+    <form class="lg-form form" method="post" action="{{ url_for('login') }}" autocomplete="on">
+      <span class="lg-kicker">Acceso al sistema</span>
+      <h2>Iniciar sesión</h2>
+      <p class="lg-sub">Ingrese su usuario y contraseña para continuar.</p>
+      {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+      <label for="usuario">Usuario</label>
+      <input id="usuario" name="usuario" autocomplete="username" required autofocus>
+      <label for="clave">Contraseña</label>
+      <div class="pw"><input id="clave" name="clave" type="password" autocomplete="current-password" required>
+        <button type="button" id="ver" aria-label="Mostrar u ocultar contraseña">Ver</button></div>
+      <button class="lg-btn" type="submit">Ingresar</button>
+      <a class="lg-report" href="{{ url_for('alerta') }}">¿Necesita ayuda? <b>Llamada de emergencia</b></a>
+      <p class="lg-hint">{{ proj.curso }} · Prof. {{ proj.profesora }} · {{ proj.periodo }}</p>
+    </form>
+  </main>
+</div>
+<script>
+  var c = document.getElementById('clave');
+  document.getElementById('ver').onclick = function(){ c.type = c.type === 'password' ? 'text' : 'password'; this.textContent = c.type === 'password' ? 'Ver' : 'Ocultar'; };
+</script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0A1C78">
+  <meta name="csrf" content="{{ csrf_token() }}">
+  <title>Llamada de emergencia | EvacuaTech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="al">
+<header class="al-top">
+  <img class="al-mark logo-up" src="{{ url_for('static', filename='img/logo-up.png') }}" alt="Logo de la Universidad de Panamá">
+  <div><b>EvacuaTech · Llamada de emergencia</b><span>{{ proj.universidad }} · {{ proj.facultad }}</span></div>
+</header>
+<main class="al-main">
+  <audio id="ringAudio" preload="auto" hidden>
+    <source src="{{ url_for('static', filename='audio/llamada.wav') }}" type="audio/wav">
+  </audio>
+  <!-- Voz del operador (llega por internet). playsinline: necesario en iPhone. -->
+  <audio id="remoteAudio" autoplay playsinline hidden></audio>
+
+  <section class="al-call" id="alcall">
+    <h1>Llamada de emergencia</h1>
+    <button type="button" class="al-callbtn" id="callBtn" aria-label="Llamar al centro de emergencias">📞 LLAMAR</button>
+
+    <div class="al-live" id="liveBox" hidden>
+      <div class="al-live-ico" aria-hidden="true">🎙️</div>
+      <p class="al-live-t">En llamada con el operador</p>
+      <p class="al-timer" id="alTimer" aria-live="off">00:00</p>
+      <p class="al-live-h">Hable con normalidad. El operador le hará las preguntas y registrará su emergencia. <b>No necesita escribir nada.</b></p>
+      <button type="button" class="al-mute" id="muteBtn" aria-pressed="false">🎙️ Silenciar micrófono</button>
+    </div>
+
+    <button type="button" class="al-hang" id="hangBtn" hidden>✖ Colgar</button>
+    <p class="al-status" id="alstatus" role="status" aria-live="polite"></p>
+    <p class="al-note" id="alhint">Pulse LLAMAR y permita el micrófono. Un operador le contestará por voz.</p>
+    <p class="al-note">Prototipo académico. <b>En una emergencia real llame al 911.</b></p>
+    <p class="al-note"><a href="{{ url_for('reservar') }}">Reservar plaza en un refugio</a></p>
+  </section>
+</main>
+<footer class="al-foot dev-box"><span class="dev-line">Desarrollado por <b>{{ proj.desarrolladores|join(' · ') }}</b></span><span class="dev-copy">© 2026 {{ proj.desarrolladores|join(' · ') }} · Todos los derechos reservados</span></footer>
+<script>window.EVT = { ice: {{ ice_servers|tojson }} };</script>
+<script src="{{ url_for('static', filename='voz.js') }}" defer></script>
+</body>
+</html>

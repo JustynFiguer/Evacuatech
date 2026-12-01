@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Informe llamada #{{ a.id }} · EvacuaTech</title>
+  <style>
+    :root { --navy: #0A1C78; --gold: #E1AD01; --ink: #1a1a2e; --muted: #5a6070; }
+    * { box-sizing: border-box; }
+    body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--ink); margin: 0; padding: 24px; background: #f4f6fb; }
+    .sheet { max-width: 800px; margin: 0 auto; background: #fff; border: 1px solid #d5dcf3; border-radius: 12px; padding: 28px 32px; box-shadow: 0 8px 24px rgba(10,28,120,.08); }
+    header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid var(--navy); padding-bottom: 14px; margin-bottom: 20px; }
+    header h1 { margin: 0; font-size: 1.35rem; color: var(--navy); }
+    header .meta { text-align: right; font-size: .85rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 700; text-transform: uppercase; }
+    .b-en-proceso { background: #fff3cd; color: #856404; }
+    .b-llamada-recibida { background: #f8d7da; color: #721c24; }
+    .b-llamada-resuelta { background: #d4edda; color: #155724; }
+    h2 { font-size: 1.05rem; color: var(--navy); margin: 22px 0 10px; border-left: 4px solid var(--gold); padding-left: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #e8ecf7; }
+    th { background: #eef1fb; color: var(--navy); font-size: .8rem; text-transform: uppercase; letter-spacing: .03em; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .card { background: #f8f9fd; border: 1px solid #e0e5f5; border-radius: 8px; padding: 12px 14px; }
+    .card b { display: block; font-size: 1.4rem; color: var(--navy); }
+    .card small { color: var(--muted); }
+    .route { font-size: .85rem; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { background: #eef1fb; border: 1px solid #d0d7ef; border-radius: 6px; padding: 4px 8px; font-size: .8rem; }
+    ol.tl { margin: 0; padding-left: 18px; }
+    ol.tl li { margin-bottom: 6px; }
+    ol.tl small { color: var(--muted); margin-left: 6px; }
+    .actions { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .actions a, .actions button {
+      appearance: none; border: none; cursor: pointer; text-decoration: none;
+      background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: .9rem;
+    }
+    .actions a.secondary { background: #fff; color: var(--navy); border: 2px solid var(--navy); }
+    .note { font-size: .78rem; color: var(--muted); margin-top: 24px; border-top: 1px solid #e8ecf7; padding-top: 12px; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .sheet { box-shadow: none; border: none; max-width: none; }
+      .actions { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="actions">
+      <button type="button" onclick="window.print()">🖨 Imprimir / Guardar PDF</button>
+      <a class="secondary" href="{{ url_for('panel') }}#llamadas">← Volver al panel</a>
+    </div>
+
+    <header>
+      <div>
+        <h1>EvacuaTech · Informe de llamada #{{ a.id }}</h1>
+        <div style="margin-top:6px">
+          <span class="badge b-{{ a.estado|replace(' ','-')|lower }}">{{ a.estado }}</span>
+          · Prioridad {{ '%.0f'|format(priority) }}
+        </div>
+      </div>
+      <div class="meta">
+        Código seguimiento: <b>{{ a.codigo }}</b><br>
+        Registrada: {{ a.creado }}<br>
+        {{ proj.universidad }} · {{ proj.curso }}
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="card"><small>Tipo de emergencia</small><b style="font-size:1.1rem">{{ a.tipo }}</b></div>
+      <div class="card"><small>Sector</small><b style="font-size:1.1rem">{{ sector }}</b></div>
+      <div class="card"><small>Personas en peligro</small><b>{{ a.personas }}</b></div>
+      <div class="card"><small>Necesitan refugio</small><b>{{ a.refugio_personas }}</b></div>
+    </div>
+
+    {% if a.descripcion %}
+    <h2>Descripción</h2>
+    <p>{{ a.descripcion }}</p>
+    {% endif %}
+
+    <h2>Contacto</h2>
+    <p>
+      {% if a.nombre %}<b>{{ a.nombre }}</b>{% else %}—{% endif %}
+      {% if a.telefono %} · {{ a.telefono }}{% endif %}
+      {% if a.lat is not none %} · GPS: {{ '%.5f'|format(a.lat) }}, {{ '%.5f'|format(a.lng) }}{% endif %}
+    </p>
+
+    <h2>Logística de refugios</h2>
+    {% if plans %}
+    <table>
+      <thead><tr><th>Rol</th><th>Refugio</th><th>Personas</th><th>Distancia</th><th>Tiempo</th><th>Ruta</th></tr></thead>
+      <tbody>
+        {% for pl in plans %}
+        <tr>
+          <td>{{ 'DESOCUPADO' if pl.liberado else ('Principal' if pl.rol == 'Principal' else 'Reserva') }}</td>
+          <td><b>{{ pl.refugio }}</b></td>
+          <td>{{ pl.personas or '—' }}</td>
+          <td>{{ pl.km }} km</td>
+          <td>{{ pl.minutos }} min</td>
+          <td class="route">{{ pl.ruta_names|join(' → ') }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>Sin asignación de refugio.</p>
+    {% endif %}
+
+    <h2>Recursos estimados</h2>
+    <div class="chips">
+      {% for name, qty, unit in recursos %}
+      <span class="chip">{% if qty %}<b>{{ qty }}</b> {{ name }} ({{ unit }}){% else %}{{ name }}: {{ unit }}{% endif %}</span>
+      {% endfor %}
+    </div>
+
+    <h2>Seguimiento</h2>
+    <ol class="tl">
+      {% for e in events %}
+      <li><b>{{ e.estado }}</b><small>{{ e.fecha }}</small><div>{{ e.detalle }}</div></li>
+      {% else %}
+      <li>Sin eventos registrados.</li>
+      {% endfor %}
+    </ol>
+
+    <p class="note">
+      Informe generado por EvacuaTech · Prototipo académico · {{ proj.desarrolladores|join(' · ') }} · {{ proj.periodo }}.
+      Las estimaciones no sustituyen protocolos de SINAPROC ni autoridades competentes. En emergencia real: 911.
+    </p>
+  </div>
+</body>
+</html>
