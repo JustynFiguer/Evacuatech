@@ -631,3 +631,10 @@ a.btn-link:hover{background:var(--blue);color:#fff}
   animation:route-dash 1.2s linear infinite;
 }
 @keyframes route-dash{to{stroke-dashoffset:-40}}
+
+/* Botón «Finalizar llamada» debajo del último campo del formulario */
+.cf-finish{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:6px;padding-top:14px;border-top:1px dashed #cfd6dd}
+.cf-finish-btn{background:#C62828;border:1px solid #C62828;color:#fff;font-size:17px;font-weight:700;padding:12px 24px;border-radius:10px;cursor:pointer}
+.cf-finish-btn:hover:not(:disabled){background:#a81f1f}
+.cf-finish-btn:disabled{opacity:.5;cursor:not-allowed}
+.cf-finish small{color:#5b6670}
