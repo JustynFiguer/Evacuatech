@@ -60,7 +60,10 @@
         render(d);
         if (cur && !ending) {                                  // el llamante colgó o se cortó
           var alive = (d.conectadas || []).some(function (x) { return x.codigo === cur.code; });
-          if (!alive && !cur.closed) endAudio('El llamante colgó. Puede terminar de registrar el reporte.');
+          if (!alive && !cur.closed) {
+            if (cur.saved) { endAudio('El llamante colgó. El reporte ya estaba guardado. Actualizando el panel…'); setTimeout(function () { location.reload(); }, 1500); }
+            else endAudio('El llamante colgó. Puede terminar de registrar el reporte.');
+          }
           var me = (d.conectadas || []).filter(function (x) { return x.codigo === cur.code; })[0];
           if (me && me.lat != null) setGps(me.lat, me.lng, me.precision_m);
         }
@@ -97,7 +100,7 @@
   }
 
   function begin(code, stream) {
-    cur = { code: code, stream: stream, pc: null, since: 0, remoteSet: false, pendingIce: [], t0: Date.now(), muted: false, closed: false,
+    cur = { code: code, saved: false, stream: stream, pc: null, since: 0, remoteSet: false, pendingIce: [], t0: Date.now(), muted: false, closed: false,
             audio: 'Conectando audio…', gps: null, sigTimer: 0, tickTimer: 0 };
     ending = false; lastSig = '';
     resetForm();
@@ -180,8 +183,14 @@
   }
   $('cfHang').addEventListener('click', function () {
     if (!cur || cur.closed) return;
+    var saved = cur.saved;
     fpost('/llamada/' + encodeURIComponent(cur.code) + '/terminar').catch(function () {});
-    endAudio('Llamada finalizada. Termine de llenar el reporte y pulse «Registrar».');
+    if (saved) {
+      endAudio('✅ Llamada finalizada. Reporte guardado. Actualizando el panel…');
+      setTimeout(function () { location.reload(); }, 900);
+    } else {
+      endAudio('Llamada finalizada. Termine de llenar el reporte y pulse «Registrar reporte».');
+    }
   });
 
   // ---------- Formulario del operador ----------
@@ -193,6 +202,9 @@
   pers.addEventListener('input', function () { if (!touched) ref.value = pers.value; });
   function resetForm() {
     $('cfForm').reset(); touched = false; clearError();
+    Array.prototype.forEach.call($('cfForm').elements, function (el) { el.disabled = false; });
+    $('cfSave').textContent = 'Registrar reporte';
+    $('cfDiscard').disabled = false;
     $('cfGps').textContent = '📍 Esperando el GPS del celular que llama…'; $('cfGps').className = 'cf-gps';
     $('cfFar').hidden = true; if (cur) cur.gps = null;
   }
@@ -226,17 +238,22 @@
   function closeForm() { sec.hidden = true; cur = null; lastSig = ''; render(lastData); }
 
   $('cfForm').addEventListener('submit', function (e) {
-    e.preventDefault(); if (!cur) return;
+    e.preventDefault(); if (!cur || cur.saved) return;
     clearError();
     var save = $('cfSave'); save.disabled = true; save.textContent = 'Guardando…';
     var code = cur.code;
     fpost('/llamada/' + encodeURIComponent(code) + '/registrar', new FormData($('cfForm')))
       .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (res) {
-        if (!res.ok || !res.d.ok) { showError(res.d.error || 'No se pudo guardar.'); save.disabled = false; save.textContent = 'Registrar reporte y finalizar'; return; }
-        endAudio(); showError('✅ Reporte guardado (llamada #' + res.d.id + '). Actualizando el panel…', true);
-        setTimeout(function () { location.reload(); }, 900);
-      }).catch(function () { showError('Sin conexión con el servidor. Intente de nuevo.'); save.disabled = false; save.textContent = 'Registrar reporte y finalizar'; });
+        if (!res.ok || !res.d.ok) { showError(res.d.error || 'No se pudo guardar.'); save.disabled = false; save.textContent = 'Registrar reporte'; return; }
+        // Reporte guardado; la llamada sigue activa hasta que el operador pulse «Finalizar llamada».
+        cur.saved = true;
+        showError('✅ Reporte guardado (#' + res.d.id + '). La llamada sigue activa: pulse «Finalizar llamada» cuando termine.', true);
+        save.textContent = '✔ Reporte guardado';
+        Array.prototype.forEach.call($('cfForm').elements, function (el) { if (el.id !== 'cfHang') el.disabled = true; });
+        $('cfDiscard').disabled = true;
+        $('cfHang').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }).catch(function () { showError('Sin conexión con el servidor. Intente de nuevo.'); save.disabled = false; save.textContent = 'Registrar reporte'; });
   });
 
   $('cfDiscard').addEventListener('click', function () {
