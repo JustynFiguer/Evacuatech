@@ -533,7 +533,7 @@ def ring_start(ip=""):
         c.execute("UPDATE llamadas_entrantes SET estado='Perdida' WHERE estado='Sonando' AND visto<?",
                   (time.time() - RING_TIMEOUT,))
         c.execute("DELETE FROM senales WHERE creado<?", (time.time() - 86400,))   # limpieza diaria
-        if c.execute("SELECT COUNT(*) FROM llamadas_entrantes WHERE estado='Sonando' AND ip=?", (ip,)).fetchone()[0] >= 3:
+        if c.execute("SELECT COUNT(*) FROM llamadas_entrantes WHERE estado='Sonando' AND ip=?", (ip,)).fetchone()[0] >= 10:
             return None
         c.execute("INSERT INTO llamadas_entrantes (codigo,creado,visto,estado,ip) VALUES (?,?,?,?,?)",
                   (code, _now(), time.time(), "Sonando", ip))
@@ -549,7 +549,14 @@ def ring_poll(code):
             return None
         if row["estado"] in ("Sonando", "Contestada"):
             c.execute("UPDATE llamadas_entrantes SET visto=? WHERE codigo=?", (time.time(), code))
-        return {"estado": row["estado"], "alerta": row["alerta_codigo"]}
+        pos, ocupado = None, 0
+        if row["estado"] == "Sonando":
+            # Cola de espera: lugar de esta llamada entre las que siguen sonando (por orden de llegada)
+            pos = c.execute(
+                "SELECT COUNT(*) FROM llamadas_entrantes WHERE estado='Sonando' "
+                "AND rowid <= (SELECT rowid FROM llamadas_entrantes WHERE codigo=?)", (code,)).fetchone()[0]
+            ocupado = c.execute("SELECT COUNT(*) FROM llamadas_entrantes WHERE estado='Contestada'").fetchone()[0]
+        return {"estado": row["estado"], "alerta": row["alerta_codigo"], "posicion": pos, "ocupado": ocupado}
 
 
 def ring_get(code):
@@ -599,7 +606,7 @@ def ring_active():
         ringing = [dict(r) for r in c.execute(
             "SELECT codigo, creado FROM llamadas_entrantes WHERE estado='Sonando' ORDER BY creado")]
         connected = [dict(r) for r in c.execute(
-            "SELECT codigo, contestada, lat, lng, precision_m FROM llamadas_entrantes "
+            "SELECT codigo, contestada, lat, lng, precision_m, ip FROM llamadas_entrantes "
             "WHERE estado='Contestada' ORDER BY contestada")]
     return ringing, connected
 
